@@ -1,8 +1,8 @@
 use crate::{
-    audio::{AudioOutput, Pcm},
+    audio::{AudioOutput, OutputRoute, Pcm},
     error::{AppError, AppResult},
-    settings::{Settings, SettingsStore},
-    voices::VoiceService,
+    settings::SettingsStore,
+    voices::{VoiceId, VoiceService},
 };
 use std::{
     sync::{
@@ -19,7 +19,8 @@ pub trait TtsEngine: Send + Sync {
 
 struct Job {
     text: String,
-    settings: Settings,
+    voice: VoiceId,
+    output: OutputRoute,
     generation: u64,
     complete: Box<dyn FnOnce(AppResult<()>) + Send>,
 }
@@ -68,7 +69,7 @@ impl SpeechService {
                     (job.complete)(Ok(()));
                     continue;
                 }
-                let voice = job.settings.voice_id;
+                let voice = job.voice;
                 let epoch = job.generation;
                 let text = job.text.clone();
                 let (send, chunks) = sync_channel(1);
@@ -105,8 +106,7 @@ impl SpeechService {
                         if cancelled() {
                             break;
                         }
-                        status = chunk
-                            .and_then(|pcm| output.play(pcm, &job.settings.output, &cancelled));
+                        status = chunk.and_then(|pcm| output.play(pcm, &job.output, &cancelled));
                         if status.is_err() {
                             break;
                         }
@@ -137,7 +137,8 @@ impl SpeechService {
         self.jobs
             .try_send(Job {
                 text,
-                settings,
+                voice: settings.voice_id.ok_or(AppError::NotInstalled)?,
+                output: settings.output,
                 generation,
                 complete: Box::new(complete),
             })

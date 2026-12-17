@@ -25,8 +25,18 @@ async function manager() {
 
 function catalog(command: string) {
     if (command === 'list_voices') return [
-        { id: 'denis', installed: true, selected: true, downloadBytes: 0 },
-        { id: 'irina', installed: false, selected: false, downloadBytes: 67153308 },
+        {
+            id: 'denis',
+            installed: true,
+            selected: true,
+            downloadBytes: 67190991
+        },
+        {
+            id: 'irina',
+            installed: false,
+            selected: false,
+            downloadBytes: 67153308
+        },
     ]
     if (command === 'get_output') return { devices: ['BlackHole'], output: { device: null, local: true } }
 }
@@ -43,10 +53,48 @@ describe('Озвучка в Tauri', () => {
         localStorage.clear()
     })
 
+    test('на первом запуске сохраняет черновик до скачивания и явного выбора Дениса', async () => {
+        const voices = ['denis', 'dmitri', 'irina', 'ruslan'].map(id => ({
+            id,
+            installed: false,
+            selected: false,
+            downloadBytes: 67190991,
+        }))
+        const ipc = vi.fn((command: string) => {
+            if (command === 'list_voices') return voices
+            return catalog(command)
+        })
+        mockIPC(ipc)
+        const user = setup()
+        const input = screen.getByRole<HTMLTextAreaElement>('textbox')
+        expect(await screen.findByRole('button', { name: 'Скачать голос' })).toBeTruthy()
+        await user.type(input, 'Привет, Андрей!{Enter}')
+        expect(input.value).toBe('Привет, Андрей!')
+        expect(ipc.mock.calls.flat()).not.toContain('speak')
+        expect(ipc.mock.calls.flat()).not.toContain('install_voice')
+        const dialog = within(await screen.findByRole('dialog'))
+        expect(dialog.getAllByRole('button', { name: 'Скачать' })).toHaveLength(4)
+        expect(dialog.queryByText('Выбран')).toBeNull()
+        const denis = within(dialog.getByText('Денис').closest('li')!)
+        await user.click(denis.getByRole('button', { name: 'Скачать' }))
+        expect(ipc).toHaveBeenCalledWith('install_voice', expect.objectContaining({ id: 'denis' }))
+        expect(dialog.queryByText('Выбран')).toBeNull()
+        await user.click(await denis.findByRole('button', { name: 'Выбрать' }))
+        expect(ipc).toHaveBeenCalledWith('select_voice', { id: 'denis' })
+        expect(await denis.findByText('Выбран')).toBeTruthy()
+        await user.click(dialog.getByRole('button', { name: 'Закрыть' }))
+        expect(input.value).toBe('Привет, Андрей!')
+        await user.click(input)
+        await user.keyboard('{Enter}')
+        expect(ipc).toHaveBeenCalledWith('speak', expect.objectContaining({ text: 'Привет, Андрей!' }))
+        expect(input.value).toBe('')
+    })
+
     test('передаёт фразу по Enter, игнорирует запоздалый результат после Esc и поддерживает повтор', async () => {
         const callbacks: Channel<string | null>[] = []
         const ipc = vi.fn((command: string, args: unknown) => {
             if (command === 'speak') callbacks.push((args as { finished: Channel<string | null> }).finished)
+            return catalog(command)
         })
         mockIPC(ipc)
         const user = setup()

@@ -14,7 +14,7 @@ use tempfile::NamedTempFile;
 #[derive(Default, Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
-    pub voice_id: VoiceId,
+    pub voice_id: Option<VoiceId>,
     pub output: OutputRoute,
 }
 

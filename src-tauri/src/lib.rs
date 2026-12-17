@@ -23,10 +23,7 @@ pub fn run() {
             let settings = Arc::new(SettingsStore::open(
                 paths.app_config_dir()?.join("settings.json"),
             )?);
-            let repository = FileVoiceRepository::new(
-                resources.join("voices"),
-                paths.app_local_data_dir()?.join("voices"),
-            );
+            let repository = FileVoiceRepository::new(paths.app_local_data_dir()?.join("voices"));
             let voices = Arc::new(VoiceService::new(Box::new(repository), settings.clone()));
             let output = Arc::new(DeviceOutput(resources.join("samples")));
             let audio = Arc::new(AudioService::new(output.clone(), settings.clone()));

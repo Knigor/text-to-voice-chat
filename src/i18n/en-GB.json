@@ -24,7 +24,12 @@
   "queued": "Queued",
   "voices": {
     "title": "Voice manager",
-    "hint": "Russian voices work offline. Only you can hear the previews.",
+    "hint": "Preview a voice, download it and click Select. Only you can hear previews.",
+    "setup": "Choose a voice for speech",
+    "downloadHint": "Download one of four Russian voices. Once installed, it works offline.",
+    "chooseHint": "Open the voice manager and click Select next to an installed voice.",
+    "getVoice": "Download a voice",
+    "verifying": "Verifying…",
     "desktop": "Open the desktop app to manage voices.",
     "close": "Close",
     "loading": "Loading…",
@@ -37,7 +42,6 @@
     "selected": "Selected",
     "choose": "Select",
     "download": "Download",
-    "bundled": "Built in",
     "installed": "Installed",
     "size": "{size} MB",
     "refresh": "Refresh"
@@ -50,7 +54,7 @@
     "hint": "For Discord, select BlackHole or CABLE Input here and the same cable as your Discord input. Keep headphones or speakers as your system output."
   },
   "errors": {
-    "NOT_INSTALLED": "Download this voice in settings first.",
+    "NOT_INSTALLED": "Download and select a voice in the voice manager.",
     "INVALID_MODEL": "Voice files could not be verified.",
     "DOWNLOAD_FAILED": "Download failed. Check your connection and try again.",
     "STORAGE": "Could not read or save app files.",

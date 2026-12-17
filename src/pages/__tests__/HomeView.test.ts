@@ -47,7 +47,11 @@ describe('HomeView', () => {
     })
 
     test('игнорирует пустой ввод, автоповтор клавиши и подтверждение композиции', async () => {
-        const { user, input, submit } = renderHome()
+        const {
+            user,
+            input,
+            submit
+        } = renderHome()
         await fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
         await fireEvent.keyDown(input, { key: 'Enter', repeat: true })
         expect(input.value).toBe('Привет, Андрей')
@@ -58,7 +62,11 @@ describe('HomeView', () => {
     })
 
     test('Shift + Enter переносит строку, кнопка отправляет всю фразу', async () => {
-        const { user, input, submit } = renderHome()
+        const {
+            user,
+            input,
+            submit
+        } = renderHome()
         await user.clear(input)
         await user.type(input, 'Раз{Shift>}{Enter}{/Shift}Два')
         expect(input.value).toBe('Раз\nДва')

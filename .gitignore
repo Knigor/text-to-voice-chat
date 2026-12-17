@@ -13,6 +13,8 @@ dist-ssr
 coverage
 .vitest
 *.local
+/src-tauri/resources/voices/
+*.onnx
 
 # Editor directories and files
 .vscode/*

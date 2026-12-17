@@ -40,7 +40,30 @@
                 </div>
             </PageHeader>
 
+            <section
+                v-if="needsVoice && !current.messages.length"
+                class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-6 text-center"
+            >
+                <Spinner v-if="loading" :aria-label="t('voices.loading')" class="size-6 text-primary" />
+                <template v-else>
+                    <div class="grid size-12 place-items-center rounded-2xl bg-accent text-primary">
+                        <Volume2 class="size-6" aria-hidden="true" />
+                    </div>
+                    <h2 class="text-xl font-semibold">
+                        {{ t('voices.setup') }}
+                    </h2>
+                    <p class="max-w-xs text-sm text-muted-foreground">
+                        {{ t(hasDownloads ? 'voices.chooseHint' : 'voices.downloadHint') }}
+                    </p>
+                    <Button type="button" class="mt-1" @click="managerOpen = true">
+                        <Spinner v-if="pending" />
+                        <Download v-else-if="!hasDownloads" aria-hidden="true" />
+                        {{ t(hasDownloads || pending ? 'voices.title' : 'voices.getVoice') }}
+                    </Button>
+                </template>
+            </section>
             <ChatHistory
+                v-else
                 :key="current.id"
                 :messages="current.messages"
                 :playing="playing"
@@ -55,7 +78,7 @@
             <ChatComposer
                 ref="composer"
                 v-model="current.draft"
-                @send="send"
+                @send="submit"
             />
         </main>
     </div>
@@ -67,20 +90,39 @@ import type { Chat } from '@/composables/useChats'
 import { nextTick, ref, watch } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
 
-import { PanelLeftOpen } from '@lucide/vue'
+import { Download, PanelLeftOpen, Volume2 } from '@lucide/vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
 import ChatHistory from '@/components/chat/ChatHistory.vue'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 
 import { useMediaQuery } from '@vueuse/core'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useChats } from '@/composables/useChats'
+import { useVoiceManager } from '@/composables/useVoiceManager'
 
 const { t } = useI18n()
-const { chats, current, newChat, send, queue, playing, play, stopPlayback, error } = useChats()
+const {
+    chats,
+    current,
+    newChat,
+    send,
+    queue,
+    playing,
+    play,
+    stopPlayback,
+    error
+} = useChats()
+const {
+    open: managerOpen,
+    needsVoice,
+    hasDownloads,
+    loading,
+    pending
+} = useVoiceManager()
 const composer = useTemplateRef('composer')
 const sidebar = useTemplateRef('sidebar')
 const compact = useMediaQuery('(width < 40rem)')
@@ -89,6 +131,14 @@ const sidebarOpen = ref(!compact.value)
 watch(compact, value => {
     sidebarOpen.value = !value
 })
+
+function submit() {
+    if (needsVoice.value) {
+        managerOpen.value = true
+        return
+    }
+    send()
+}
 
 function focusComposer() {
     if (compact.value) sidebarOpen.value = false

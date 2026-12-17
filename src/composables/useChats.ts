@@ -65,7 +65,12 @@ function createSampleChats(): Chat[] {
 export function useChats() {
     const { locale } = useI18n()
     const native = isTauri()
-    const chats = ref<Chat[]>(native ? [{ id: 1, title: '', draft: '', messages: [] }] : createSampleChats())
+    const chats = ref<Chat[]>(native ? [{
+        id: 1,
+        title: '',
+        draft: '',
+        messages: []
+    }] : createSampleChats())
     const error = ref<SpeechError>()
     const current = ref(chats.value[0])
     const queue = ref<Message[]>([])
@@ -107,7 +112,12 @@ export function useChats() {
 
     function newChat() {
         if (!current.value.messages.length && !current.value.draft) return
-        chats.value.unshift({ id: chats.value.length + 1, title: '', draft: '', messages: [] })
+        chats.value.unshift({
+            id: chats.value.length + 1,
+            title: '',
+            draft: '',
+            messages: []
+        })
         current.value = chats.value[0]
     }
 
@@ -128,5 +138,15 @@ export function useChats() {
         play(message)
     }
 
-    return { chats, current, newChat, send, queue, playing, play, stopPlayback, error }
+    return {
+        chats,
+        current,
+        newChat,
+        send,
+        queue,
+        playing,
+        play,
+        stopPlayback,
+        error
+    }
 }

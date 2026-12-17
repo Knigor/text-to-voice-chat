@@ -25,7 +25,12 @@
   },
   "bundle": {
     "active": true,
-    "resources": ["resources/"],
+    "resources": [
+      "resources/samples/",
+      "resources/VOICE-NOTICES.txt",
+      "resources/Apache-2.0.txt",
+      "resources/GPL-3.0.txt"
+    ],
     "targets": "all",
     "icon": [
       "icons/32x32.png",

@@ -34,11 +34,14 @@ impl VoiceService {
         let selected = self.settings.snapshot()?.voice_id;
         Ok(VoiceId::ALL
             .into_iter()
-            .map(|id| VoiceDto {
-                id,
-                installed: self.repo.installed(id),
-                selected: selected == id,
-                download_bytes: self.repo.download_bytes(id),
+            .map(|id| {
+                let installed = self.repo.installed(id);
+                VoiceDto {
+                    id,
+                    installed,
+                    selected: installed && selected == Some(id),
+                    download_bytes: self.repo.download_bytes(id),
+                }
             })
             .collect())
     }
@@ -57,25 +60,26 @@ impl VoiceService {
             return Err(AppError::NotInstalled);
         }
         let engine = self.repo.load(id)?;
-        self.settings.update(|settings| settings.voice_id = id)?;
+        self.settings
+            .update(|settings| settings.voice_id = Some(id))?;
         *self.cached.write().map_err(|_| AppError::Worker)? = Some(LoadedVoice { id, engine });
         Ok(())
     }
 
     pub fn warm_up(&self) -> AppResult<()> {
         let _guard = self.selecting.try_lock().map_err(|_| AppError::Busy)?;
-        let mut id = self.settings.snapshot()?.voice_id;
-        let engine = match self.repo.load(id) {
-            Ok(engine) => engine,
-            Err(_) if id != VoiceId::Denis => {
-                id = VoiceId::Denis;
-                let engine = self.repo.load(id)?;
-                self.settings.update(|settings| settings.voice_id = id)?;
-                engine
+        let Some(id) = self.settings.snapshot()?.voice_id else {
+            return Ok(());
+        };
+        let loaded = match self.repo.load(id) {
+            Ok(engine) => Some(LoadedVoice { id, engine }),
+            Err(AppError::NotInstalled | AppError::InvalidModel) => {
+                self.settings.update(|settings| settings.voice_id = None)?;
+                None
             }
             Err(err) => return Err(err),
         };
-        *self.cached.write().map_err(|_| AppError::Worker)? = Some(LoadedVoice { id, engine });
+        *self.cached.write().map_err(|_| AppError::Worker)? = loaded;
         Ok(())
     }
 

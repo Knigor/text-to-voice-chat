@@ -45,12 +45,10 @@
             </DropdownMenuItem>
         </DropdownMenuContent>
     </DropdownMenu>
-    <VoiceManager v-model:open="managerOpen" @close="emit('close')" />
+    <VoiceManager @close="emit('close')" />
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-
 import { Check, Moon, Settings, Sun, Volume2 } from '@lucide/vue'
 import VoiceManager from '@/components/chat/VoiceManager.vue'
 import { Button } from '@/components/ui/button'
@@ -65,9 +63,15 @@ import {
 
 import { useI18n } from 'vue-i18n'
 import { languages, usePreferences } from '@/composables/usePreferences'
+import { useVoiceManager } from '@/composables/useVoiceManager'
 
 const emit = defineEmits<{ close: [] }>()
-const managerOpen = ref(false)
+const { open: managerOpen } = useVoiceManager()
 const { t } = useI18n()
-const { locale, mode, themeLabel, toggleTheme } = usePreferences()
+const {
+    locale,
+    mode,
+    themeLabel,
+    toggleTheme
+} = usePreferences()
 </script>

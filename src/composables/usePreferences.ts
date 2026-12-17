@@ -5,8 +5,16 @@ import { useColorMode } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 export const languages = [
-    { value: 'ru-RU', label: 'RU', name: 'Русский' },
-    { value: 'en-GB', label: 'EN', name: 'English' },
+    {
+        value: 'ru-RU',
+        label: 'RU',
+        name: 'Русский'
+    },
+    {
+        value: 'en-GB',
+        label: 'EN',
+        name: 'English'
+    },
 ]
 
 export const usePreferences = createSharedComposable(() => {
@@ -23,5 +31,10 @@ export const usePreferences = createSharedComposable(() => {
         mode.value = mode.value === 'dark' ? 'light' : 'dark'
     }
 
-    return { locale, mode, themeLabel, toggleTheme }
+    return {
+        locale,
+        mode,
+        themeLabel,
+        toggleTheme
+    }
 })

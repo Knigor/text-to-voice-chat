@@ -17,9 +17,12 @@ pub struct ArchiveSpec {
     sha256: &'static str,
 }
 
-pub fn spec(id: VoiceId) -> Option<ArchiveSpec> {
+pub fn spec(id: VoiceId) -> ArchiveSpec {
     let (bytes, sha256) = match id {
-        VoiceId::Denis => return None,
+        VoiceId::Denis => (
+            67190991,
+            "efa4c18e0b5e32b81d1b6df36b9d312831e5d545200e27848ef926a4cd930300",
+        ),
         VoiceId::Dmitri => (
             67188551,
             "c86d0803737de13d441923ff3b3f309482fab8d7af3ec85949942809eb9a3660",
@@ -33,11 +36,11 @@ pub fn spec(id: VoiceId) -> Option<ArchiveSpec> {
             "0690b1cad01f86e8db9ba988af24898bdc1af774e23cb2e46b9c730269b6fd83",
         ),
     };
-    Some(ArchiveSpec { bytes, sha256 })
+    ArchiveSpec { bytes, sha256 }
 }
 
 pub fn download(id: VoiceId, dir: &Path, progress: &dyn Fn(u8)) -> AppResult<()> {
-    let spec = spec(id).ok_or(AppError::InvalidModel)?;
+    let spec = spec(id);
     let name = format!("vits-piper-ru_RU-{}-medium", id.key());
     let url = format!(
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{name}.tar.bz2"

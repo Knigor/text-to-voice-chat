@@ -13,25 +13,16 @@ use std::{
 };
 
 pub struct FileVoiceRepository {
-    bundled: PathBuf,
     downloaded: PathBuf,
 }
 
 impl FileVoiceRepository {
-    pub fn new(bundled: PathBuf, downloaded: PathBuf) -> Self {
-        Self {
-            bundled,
-            downloaded,
-        }
+    pub fn new(downloaded: PathBuf) -> Self {
+        Self { downloaded }
     }
 
     fn folder(&self, id: VoiceId) -> PathBuf {
-        let root = if id == VoiceId::Denis {
-            &self.bundled
-        } else {
-            &self.downloaded
-        };
-        root.join(id.key())
+        self.downloaded.join(id.key())
     }
 }
 
@@ -84,12 +75,9 @@ impl VoiceRepository for FileVoiceRepository {
         verify_voice(&self.folder(id), id).is_ok()
     }
     fn download_bytes(&self, id: VoiceId) -> u64 {
-        downloader::spec(id).map_or(0, |archive| archive.bytes)
+        downloader::spec(id).bytes
     }
     fn install(&self, id: VoiceId, progress: &dyn Fn(u8)) -> AppResult<()> {
-        if id == VoiceId::Denis {
-            return Err(AppError::InvalidModel);
-        }
         fs::create_dir_all(&self.downloaded)?;
         let temp = tempfile::tempdir_in(&self.downloaded)?;
         let stage = temp.path().join("model");

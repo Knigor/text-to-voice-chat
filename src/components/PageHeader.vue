@@ -56,5 +56,10 @@ import { languages, usePreferences } from '@/composables/usePreferences'
 defineProps<{ title: string }>()
 
 const { t } = useI18n()
-const { locale, mode, themeLabel, toggleTheme } = usePreferences()
+const {
+    locale,
+    mode,
+    themeLabel,
+    toggleTheme
+} = usePreferences()
 </script>

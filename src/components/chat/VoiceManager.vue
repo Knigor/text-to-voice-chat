@@ -60,11 +60,11 @@
                         </div>
                         <div v-else-if="pending === voice.id" role="status" class="flex items-center gap-2 text-sm text-primary tabular-nums">
                             <Spinner />
-                            {{ voice.installed || progress === 100 ? t('voices.loading') : progress + '%' }}
+                            {{ voice.installed ? t('voices.loading') : progress === 100 ? t('voices.verifying') : progress + '%' }}
                         </div>
                         <Button
                             v-else
-                            :disabled="!!pending || loading || voice.id === 'denis' && !voice.installed"
+                            :disabled="!!pending || loading"
                             :variant="voice.installed ? 'default' : 'outline'"
                             type="button"
                             size="sm"
@@ -140,14 +140,27 @@ import { Spinner } from '@/components/ui/spinner'
 import { useI18n } from 'vue-i18n'
 import { useVoiceManager } from '@/composables/useVoiceManager'
 
-const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
-const { native, voices, settings, loading, saving, pending, previewing, progress, error, preview, change, configure, refresh } = useVoiceManager(open)
+const {
+    open,
+    native,
+    voices,
+    settings,
+    loading,
+    saving,
+    pending,
+    previewing,
+    progress,
+    error,
+    preview,
+    change,
+    configure,
+    refresh
+} = useVoiceManager()
 const missing = computed(() => !!settings.value?.output.device && !settings.value.devices.includes(settings.value.output.device))
 
 function description(voice: Voice) {
-    if (voice.id === 'denis') return t(voice.installed ? 'voices.bundled' : 'errors.INVALID_MODEL')
     if (voice.installed) return t('voices.installed')
     return t('voices.size', { size: Math.round(voice.downloadBytes / 1_000_000) })
 }

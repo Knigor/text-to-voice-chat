@@ -1,15 +1,17 @@
-import type { Ref } from 'vue'
-
 import type { OutputRoute, OutputSettings, SpeechError, Voice, VoiceId } from '@/lib/speech'
 
 import { isTauri } from '@tauri-apps/api/core'
-import { onScopeDispose, ref, watch } from 'vue'
+import { createSharedComposable } from '@vueuse/core'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { errorCode, speech } from '@/lib/speech'
 
-export function useVoiceManager(open: Ref<boolean>) {
+export const useVoiceManager = createSharedComposable(() => {
     const native = isTauri()
+    const open = ref(false)
     const voices = ref<Voice[]>([])
+    const needsVoice = computed(() => native && !voices.value.some(voice => voice.installed && voice.selected))
+    const hasDownloads = computed(() => voices.value.some(voice => voice.installed))
     const settings = ref<OutputSettings>()
     const loading = ref(false)
     const saving = ref(false)
@@ -91,11 +93,15 @@ export function useVoiceManager(open: Ref<boolean>) {
         }
     }
 
-    watch(open, value => value ? refresh() : stopPreview(), { immediate: true })
+    refresh()
+    watch(open, value => value ? refresh() : stopPreview())
     onScopeDispose(stopPreview)
 
     return {
         native,
+        open,
+        needsVoice,
+        hasDownloads,
         voices,
         settings,
         loading,
@@ -109,4 +115,4 @@ export function useVoiceManager(open: Ref<boolean>) {
         configure,
         refresh
     }
-}
+})

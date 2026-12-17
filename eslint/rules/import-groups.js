@@ -49,7 +49,11 @@ export default {
                     context.report({ node, messageId: 'mixed' })
                 }
 
-                return { node, group: [...groups][0], mixed: groups.size > 1 }
+                return {
+                    node,
+                    group: [...groups][0],
+                    mixed: groups.size > 1
+                }
             })
 
             if (entries.length < 2 || entries.some(entry => entry.mixed)) return

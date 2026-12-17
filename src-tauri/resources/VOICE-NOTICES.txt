@@ -1,7 +1,7 @@
 Text to Voice Chat – speech resources
 
-The bundled Denis model and four Russian voice previews use Piper voices.
-Models for Dmitri, Irina and Ruslan are downloaded only on request.
+The four bundled Russian voice previews use Piper voices.
+Models for Denis, Dmitri, Irina and Ruslan are downloaded only on request.
 Each preview was synthesized from the same phrase, “Привет, меня хорошо слышно?”.
 The voice models were converted for sherpa-onnx and are distributed at
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
