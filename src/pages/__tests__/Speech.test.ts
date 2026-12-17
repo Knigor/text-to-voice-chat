@@ -1,0 +1,114 @@
+import type { Channel } from '@tauri-apps/api/core'
+
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
+import userEvent from '@testing-library/user-event'
+import { cleanup, render, screen, within } from '@testing-library/vue'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import HomeView from '@/pages/HomeView.vue'
+
+import { createAppI18n } from '@/i18n'
+
+function setup() {
+    localStorage.setItem('locale', 'ru-RU')
+    render(HomeView, { global: { plugins: [createAppI18n()] } })
+    return userEvent.setup()
+}
+
+async function manager() {
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Менеджер голосов' }))
+    await screen.findByText('Денис')
+    return user
+}
+
+function catalog(command: string) {
+    if (command === 'list_voices') return [
+        { id: 'denis', installed: true, selected: true, downloadBytes: 0 },
+        { id: 'irina', installed: false, selected: false, downloadBytes: 67153308 },
+    ]
+    if (command === 'get_output') return { devices: ['BlackHole'], output: { device: null, local: true } }
+}
+
+describe('Озвучка в Tauri', () => {
+    beforeEach(() => {
+        vi.stubGlobal('isTauri', true)
+    })
+
+    afterEach(() => {
+        cleanup()
+        clearMocks()
+        vi.unstubAllGlobals()
+        localStorage.clear()
+    })
+
+    test('передаёт фразу по Enter, игнорирует запоздалый результат после Esc и поддерживает повтор', async () => {
+        const callbacks: Channel<string | null>[] = []
+        const ipc = vi.fn((command: string, args: unknown) => {
+            if (command === 'speak') callbacks.push((args as { finished: Channel<string | null> }).finished)
+        })
+        mockIPC(ipc)
+        const user = setup()
+        const input = screen.getByRole<HTMLTextAreaElement>('textbox')
+        expect(input.value).toBe('')
+        await user.type(input, 'Привет, Андрей!{Enter}Черновик{Escape}')
+        expect(input.value).toBe('Черновик')
+        expect(ipc).toHaveBeenCalledWith('speak', expect.objectContaining({ text: 'Привет, Андрей!' }))
+        expect(ipc.mock.calls.map(([cmd]) => cmd)).toContain('stop_speech')
+        await user.click(screen.getByRole('button', { name: 'Озвучить повторно' }))
+        expect(callbacks).toHaveLength(2)
+        callbacks[0].onmessage('WORKER')
+        expect(screen.queryByRole('alert')).toBeNull()
+        callbacks[1].onmessage('OUTPUT_UNAVAILABLE')
+        expect((await screen.findByRole('alert')).textContent).toContain('Проверьте выбранное устройство')
+        expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    })
+
+    test('проигрывает пример до установки и не меняет голос до явного выбора', async () => {
+        let finish: () => void = () => {}
+        const ipc = vi.fn((command: string, args: unknown) => {
+            if (command === 'install_voice') {
+                const { progress } = args as { progress: Channel<number> }
+                progress.onmessage(43)
+                return new Promise<void>(resolve => finish = resolve)
+            }
+            return catalog(command)
+        })
+        mockIPC(ipc)
+        const user = await manager()
+        await user.click(screen.getByRole('button', { name: 'Прослушать голос «Ирина»' }))
+        expect(ipc).toHaveBeenCalledWith('preview_voice', { id: 'irina' })
+        await user.click(screen.getByRole('button', { name: 'Скачать' }))
+        expect(await screen.findByText('43%')).toBeTruthy()
+        finish()
+        const select = await screen.findByRole('button', { name: 'Выбрать' })
+        expect(screen.getByText('Выбран').closest('li')?.textContent).toContain('Денис')
+        expect(ipc.mock.calls.map(([cmd]) => cmd)).not.toContain('select_voice')
+        await user.click(select)
+        expect(ipc).toHaveBeenCalledWith('select_voice', { id: 'irina' })
+        expect(screen.getByText('Выбран').closest('li')?.textContent).toContain('Ирина')
+        await user.selectOptions(screen.getByRole('combobox'), 'BlackHole')
+        expect(ipc).toHaveBeenCalledWith('set_output', { output: { device: 'BlackHole', local: false } })
+        await user.click(screen.getByRole('checkbox'))
+        expect(ipc).toHaveBeenCalledWith('set_output', { output: { device: 'BlackHole', local: true } })
+    })
+
+    test('сохраняет старый выбор при ошибке и останавливает пример при закрытии окна', async () => {
+        const ipc = vi.fn((command: string) => {
+            if (command === 'preview_voice') return new Promise(() => {})
+            if (command === 'install_voice') return Promise.reject('DOWNLOAD_FAILED')
+            return catalog(command)
+        })
+        mockIPC(ipc)
+        const user = await manager()
+        await user.click(screen.getByRole('button', { name: 'Скачать' }))
+        expect((await screen.findByRole('alert')).textContent).toContain('Не удалось скачать')
+        expect(screen.getByText('Выбран').closest('li')?.textContent).toContain('Денис')
+        const dialog = within(screen.getByRole('dialog'))
+        await user.click(dialog.getByRole('button', { name: 'Прослушать голос «Ирина»' }))
+        await user.keyboard('{Escape}')
+        expect(ipc.mock.calls.map(([cmd]) => cmd)).toContain('stop_preview')
+        expect(ipc.mock.calls.map(([cmd]) => cmd)).not.toContain('stop_speech')
+    })
+})

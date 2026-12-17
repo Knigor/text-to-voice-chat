@@ -76,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Message } from '@/composables/useMockChats'
+import type { Message } from '@/composables/useChats'
 
 import { onMounted, ref, watch } from 'vue'
 

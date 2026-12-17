@@ -17,8 +17,13 @@
             align="end"
             side="top"
             class="min-w-48"
-            @close-auto-focus.prevent="emit('close')"
+            @close-auto-focus.prevent="!managerOpen && emit('close')"
         >
+            <DropdownMenuItem @select="managerOpen = true">
+                <Volume2 aria-hidden="true" />
+                {{ t('voices.title') }}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator class="my-1 h-px bg-border" />
             <DropdownMenuLabel class="px-3 py-1.5 text-xs font-medium text-muted-foreground">
                 {{ t('language') }}
             </DropdownMenuLabel>
@@ -40,10 +45,14 @@
             </DropdownMenuItem>
         </DropdownMenuContent>
     </DropdownMenu>
+    <VoiceManager v-model:open="managerOpen" @close="emit('close')" />
 </template>
 
 <script setup lang="ts">
-import { Check, Moon, Settings, Sun } from '@lucide/vue'
+import { ref } from 'vue'
+
+import { Check, Moon, Settings, Sun, Volume2 } from '@lucide/vue'
+import VoiceManager from '@/components/chat/VoiceManager.vue'
 import { Button } from '@/components/ui/button'
 import {
     DropdownMenu,
@@ -58,6 +67,7 @@ import { useI18n } from 'vue-i18n'
 import { languages, usePreferences } from '@/composables/usePreferences'
 
 const emit = defineEmits<{ close: [] }>()
+const managerOpen = ref(false)
 const { t } = useI18n()
 const { locale, mode, themeLabel, toggleTheme } = usePreferences()
 </script>

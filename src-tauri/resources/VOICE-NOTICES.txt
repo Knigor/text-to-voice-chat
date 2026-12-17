@@ -1,0 +1,28 @@
+Text to Voice Chat – speech resources
+
+The bundled Denis model and four Russian voice previews use Piper voices.
+Models for Dmitri, Irina and Ruslan are downloaded only on request.
+Each preview was synthesized from the same phrase, “Привет, меня хорошо слышно?”.
+The voice models were converted for sherpa-onnx and are distributed at
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+
+Original model cards and dataset notices
+https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU
+Denis and Dmitri – Nabu Casa voice datasets, CC0
+https://github.com/NabuCasa/voice-datasets
+Irina – RHVoice, dataset licence listed as unknown
+https://github.com/RHVoice/RHVoice
+Ruslan – RUSLAN corpus, CC BY-NC-SA 4.0
+https://ruslan-corpus.github.io/
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+These dataset notices are taken from the respective model cards.
+
+Speech synthesis and phonemization
+sherpa-onnx 2.0.4 – Apache-2.0
+https://github.com/k2-fsa/sherpa-onnx
+piper-phonemize 1.6.1 – GPL-3.0-or-later
+https://crates.io/crates/piper-phonemize/1.6.1
+eSpeak NG – GPL-3.0-or-later
+https://github.com/espeak-ng/espeak-ng
+Application source
+https://github.com/Knigor/text-to-voice-chat

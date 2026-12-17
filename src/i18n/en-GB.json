@@ -21,5 +21,43 @@
   "replay": "Play again",
   "speaking": "Speaking",
   "stop": "Stop playback",
-  "queued": "Queued"
+  "queued": "Queued",
+  "voices": {
+    "title": "Voice manager",
+    "hint": "Russian voices work offline. Only you can hear the previews.",
+    "desktop": "Open the desktop app to manage voices.",
+    "close": "Close",
+    "loading": "Loading…",
+    "denis": "Denis",
+    "dmitri": "Dmitri",
+    "irina": "Irina",
+    "ruslan": "Ruslan",
+    "preview": "Preview {name}",
+    "stop": "Stop previewing {name}",
+    "selected": "Selected",
+    "choose": "Select",
+    "download": "Download",
+    "bundled": "Built in",
+    "installed": "Installed",
+    "size": "{size} MB",
+    "refresh": "Refresh"
+  },
+  "audio": {
+    "title": "Audio output",
+    "local": "Only me · system output",
+    "missing": "Unavailable",
+    "monitor": "Also play through the system output",
+    "hint": "For Discord, select BlackHole or CABLE Input here and the same cable as your Discord input. Keep headphones or speakers as your system output."
+  },
+  "errors": {
+    "NOT_INSTALLED": "Download this voice in settings first.",
+    "INVALID_MODEL": "Voice files could not be verified.",
+    "DOWNLOAD_FAILED": "Download failed. Check your connection and try again.",
+    "STORAGE": "Could not read or save app files.",
+    "BUSY": "The app is busy. Please try again in a few seconds.",
+    "INVALID_TEXT": "Include a letter or number and use up to 4096 characters.",
+    "SYNTHESIS": "Could not speak this phrase. Try changing the text.",
+    "OUTPUT_UNAVAILABLE": "Check your audio device. For local playback, use headphones or speakers.",
+    "WORKER": "The operation failed. Please try again."
+  }
 }

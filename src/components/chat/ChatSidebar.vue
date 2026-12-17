@@ -67,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Chat } from '@/composables/useMockChats'
+import type { Chat } from '@/composables/useChats'
 
 import { computed } from 'vue'
 

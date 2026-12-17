@@ -1,0 +1,155 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            platform: macOS-universal
+            flags: --target universal-apple-darwin --bundles app
+          - runner: windows-latest
+            platform: Windows-x64
+            flags: --no-bundle
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      ZIP_NAME: text-to-voice-chat-${{ matrix.platform }}.zip
+
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js for the frontend tools
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - name: Add both macOS targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint the frontend
+        run: bun run lint
+
+      - name: Check Rust formatting
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Build the release application
+        run: bun run tauri build --ci ${{ matrix.flags }} -- --locked
+
+      - name: Run frontend tests
+        run: bun run test:coverage
+
+      - name: Lint Rust
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run Rust tests and offline speech smoke test
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Package the universal macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/text-to-voice-chat.app
+          lipo "$app/Contents/MacOS/text-to-voice-chat" -verify_arch arm64 x86_64
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$ZIP_NAME"
+
+      - name: Package the portable Windows app and its resources
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $release = 'src-tauri/target/release'
+          $files = @("$release/text-to-voice-chat.exe", "$release/resources")
+          $files += @(Get-ChildItem "$release/*.dll" -File | ForEach-Object FullName)
+          Compress-Archive -LiteralPath $files -DestinationPath $env:ZIP_NAME
+
+      - name: Store the tested ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ env.ZIP_NAME }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  deploy:
+    name: Attach both ZIPs to the published release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download both tested archives
+        uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Verify the contents of both packages
+        working-directory: packages
+        shell: bash
+        run: |
+          mac=text-to-voice-chat-macOS-universal.zip
+          win=text-to-voice-chat-Windows-x64.zip
+          unzip -tq "$mac"
+          unzip -tq "$win"
+          unzip -Z1 "$mac" > mac.txt
+          unzip -Z1 "$win" | tr '\\' '/' > win.txt
+          grep -Fx 'text-to-voice-chat.app/Contents/MacOS/text-to-voice-chat' mac.txt
+          grep -Fx 'text-to-voice-chat.exe' win.txt
+          for file in voices/denis/{ru_RU-denis-medium.onnx,tokens.txt} samples/{denis,dmitri,irina,ruslan}.wav; do
+            grep -Fx "text-to-voice-chat.app/Contents/Resources/resources/$file" mac.txt
+            grep -Fx "resources/$file" win.txt
+          done
+
+      - name: Upload the two release assets
+        working-directory: packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release view --json assets --jq '.assets[].name' -- "$RELEASE_TAG" > existing.txt
+          for file in text-to-voice-chat-macOS-universal.zip text-to-voice-chat-Windows-x64.zip; do
+            if ! grep -Fxq "$file" existing.txt; then
+              gh release upload -- "$RELEASE_TAG" "$file"
+            fi
+          done

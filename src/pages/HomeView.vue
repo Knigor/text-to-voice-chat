@@ -49,6 +49,9 @@
                 @play="play"
                 @stop="stopPlayback"
             />
+            <p v-if="error" role="alert" class="mx-5 mt-2 text-sm text-destructive">
+                {{ t('errors.' + error) }}
+            </p>
             <ChatComposer
                 ref="composer"
                 v-model="current.draft"
@@ -59,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Chat } from '@/composables/useMockChats'
+import type { Chat } from '@/composables/useChats'
 
 import { nextTick, ref, watch } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
@@ -74,10 +77,10 @@ import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@vueuse/core'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useMockChats } from '@/composables/useMockChats'
+import { useChats } from '@/composables/useChats'
 
 const { t } = useI18n()
-const { chats, current, newChat, send, queue, playing, play, stopPlayback } = useMockChats()
+const { chats, current, newChat, send, queue, playing, play, stopPlayback, error } = useChats()
 const composer = useTemplateRef('composer')
 const sidebar = useTemplateRef('sidebar')
 const compact = useMediaQuery('(width < 40rem)')
@@ -115,6 +118,7 @@ async function expand() {
 
 onKeyStroke('Escape', event => {
     if (event.defaultPrevented || event.isComposing) return
+    if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="menu"]')) return
     if (compact.value && sidebarOpen.value) collapse()
     else stopPlayback()
 })

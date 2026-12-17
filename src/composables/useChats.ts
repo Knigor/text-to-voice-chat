@@ -1,7 +1,12 @@
+import type { SpeechError } from '@/lib/speech'
+
+import { isTauri } from '@tauri-apps/api/core'
 import { computed, ref } from 'vue'
 
 import { useTimeoutFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+
+import { errorCode, speech } from '@/lib/speech'
 
 export interface Message {
     time: string
@@ -57,30 +62,45 @@ function createSampleChats(): Chat[] {
     ]
 }
 
-export function useMockChats() {
+export function useChats() {
     const { locale } = useI18n()
-    const chats = ref(createSampleChats())
+    const native = isTauri()
+    const chats = ref<Chat[]>(native ? [{ id: 1, title: '', draft: '', messages: [] }] : createSampleChats())
+    const error = ref<SpeechError>()
     const current = ref(chats.value[0])
     const queue = ref<Message[]>([])
     const preview = ref(current.value.messages.at(-1))
     const playing = computed(() => queue.value[0] ?? preview.value)
 
-    // The sample starts mid-phrase. The first real action takes precedence.
     const { start, stop } = useTimeoutFn(() => {
         preview.value = undefined
         queue.value.shift()
         if (queue.value.length) start()
-    }, 2500)
+    }, 2500, { immediate: !native })
 
     function play(message: Message) {
         if (queue.value.includes(message)) return
         preview.value = undefined
+        error.value = undefined
         queue.value.push(message)
-        if (queue.value.length === 1) start()
+        if (!native) {
+            if (queue.value.length === 1) start()
+            return
+        }
+
+        const active = queue.value
+        function finish(code: SpeechError | null) {
+            if (queue.value !== active) return
+            const index = active.indexOf(message)
+            if (index >= 0) active.splice(index, 1)
+            if (code) error.value = code
+        }
+        speech.say(message.text, finish).catch(reason => finish(errorCode(reason)))
     }
 
     function stopPlayback() {
         stop()
+        if (native) speech.stop().catch(reason => error.value = errorCode(reason))
         preview.value = undefined
         queue.value = []
     }
@@ -108,5 +128,5 @@ export function useMockChats() {
         play(message)
     }
 
-    return { chats, current, newChat, send, queue, playing, play, stopPlayback }
+    return { chats, current, newChat, send, queue, playing, play, stopPlayback, error }
 }

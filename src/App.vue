@@ -1,6 +1,7 @@
 <template>
     <div class="flex h-dvh flex-col overflow-hidden">
         <WindowTitleBar v-if="showTitleBar" :windows="windows" />
+
         <RouterView />
     </div>
 </template>
