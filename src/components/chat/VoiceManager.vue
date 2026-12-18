@@ -76,40 +76,7 @@
                     </li>
                 </ul>
 
-                <section v-if="settings" class="mt-4 space-y-2 border-t pt-4">
-                    <label class="flex flex-col gap-2 text-sm font-medium">
-                        {{ t('audio.title') }}
-                        <select
-                            :key="String(saving)"
-                            :value="settings.output.device ?? ''"
-                            :disabled="saving || loading"
-                            class="h-10 w-full rounded-lg border border-input bg-background px-2 font-normal focus-visible:ring-2 focus-visible:ring-primary"
-                            @change="setDevice"
-                        >
-                            <option value="">{{ t('audio.local') }}</option>
-                            <option v-if="missing" :value="settings.output.device" disabled>
-                                {{ settings.output.device }} · {{ t('audio.missing') }}
-                            </option>
-                            <option v-for="device in settings.devices" :key="device" :value="device">
-                                {{ device }}
-                            </option>
-                        </select>
-                    </label>
-                    <label v-if="settings.output.device" class="flex items-center gap-2 text-sm">
-                        <input
-                            :key="String(saving)"
-                            :checked="settings.output.local"
-                            :disabled="saving || missing || loading"
-                            type="checkbox"
-                            class="size-4 accent-primary"
-                            @change="toggleLocal"
-                        >
-                        {{ t('audio.monitor') }}
-                    </label>
-                    <p class="text-xs leading-relaxed text-muted-foreground">
-                        {{ t('audio.hint') }}
-                    </p>
-                </section>
+                <AudioSettings v-if="settings" :settings="settings" />
                 <div v-if="error" role="alert" class="mt-3 flex items-center justify-between gap-3 text-sm text-destructive">
                     {{ t('errors.' + error) }}
                     <Button
@@ -130,10 +97,9 @@
 <script setup lang="ts">
 import type { Voice } from '@/lib/speech'
 
-import { computed } from 'vue'
-
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { Check, Download, Play, Square, X } from '@lucide/vue'
+import AudioSettings from '@/components/chat/AudioSettings.vue'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -148,29 +114,17 @@ const {
     voices,
     settings,
     loading,
-    saving,
     pending,
     previewing,
     progress,
     error,
     preview,
     change,
-    configure,
     refresh
 } = useVoiceManager()
-const missing = computed(() => !!settings.value?.output.device && !settings.value.devices.includes(settings.value.output.device))
 
 function description(voice: Voice) {
     if (voice.installed) return t('voices.installed')
     return t('voices.size', { size: Math.round(voice.downloadBytes / 1_000_000) })
-}
-
-function setDevice(event: Event) {
-    const device = (event.target as HTMLSelectElement).value || null
-    configure({ device, local: !device })
-}
-
-function toggleLocal(event: Event) {
-    if (settings.value) configure({ ...settings.value.output, local: (event.target as HTMLInputElement).checked })
 }
 </script>

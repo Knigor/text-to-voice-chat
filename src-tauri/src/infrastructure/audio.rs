@@ -1,5 +1,5 @@
 use crate::{
-    audio::{AudioOutput, OutputRoute, Pcm},
+    audio::{AudioDevices, AudioOutput, OutputRoute, Pcm},
     error::{AppError, AppResult},
     voices::VoiceId,
 };
@@ -24,59 +24,55 @@ use std::{
 
 pub struct DeviceOutput(pub PathBuf);
 
-fn local_allowed(name: &str) -> bool {
-    let lower = name.to_lowercase();
-    ![
-        "blackhole",
-        "vb-audio",
-        "cable input",
-        "voicemeeter",
-        "virtual audio cable",
-    ]
-    .iter()
-    .any(|v| lower.contains(v))
+struct Inventory {
+    devices: AudioDevices,
+    outputs: Vec<(String, cpal::Device)>,
 }
 
-fn resolve(route: &OutputRoute) -> AppResult<Vec<cpal::Device>> {
-    let host = cpal::default_host();
-    let mut devices = Vec::new();
-    if route.local {
-        let local = host
-            .default_output_device()
-            .ok_or(AppError::OutputUnavailable)?;
-        let name = local.name().map_err(|_| AppError::OutputUnavailable)?;
-        if !local_allowed(&name) || route.device.as_ref() == Some(&name) {
-            return Err(AppError::OutputUnavailable);
-        }
-        devices.push(local);
-    }
-    if let Some(name) = &route.device {
-        let mut matches = host
+impl Inventory {
+    fn scan(include_inputs: bool) -> AppResult<Self> {
+        let host = cpal::default_host();
+        let outputs: Vec<_> = host
             .output_devices()
             .map_err(|_| AppError::OutputUnavailable)?
-            .filter(|device| device.name().as_ref().ok() == Some(name));
-        let device = matches.next().ok_or(AppError::OutputUnavailable)?;
-        if matches.next().is_some() {
-            return Err(AppError::OutputUnavailable);
-        }
-        devices.push(device);
+            .filter_map(|device| Some((device.name().ok()?, device)))
+            .collect();
+        let inputs = if include_inputs {
+            host.input_devices()
+                .into_iter()
+                .flatten()
+                .filter_map(|device| device.name().ok())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let default = host
+            .default_output_device()
+            .and_then(|device| device.name().ok());
+        let names = outputs.iter().map(|(name, _)| name.clone()).collect();
+        Ok(Self {
+            devices: AudioDevices::new(names, &inputs, default),
+            outputs,
+        })
     }
-    if devices.is_empty() {
-        return Err(AppError::OutputUnavailable);
+
+    fn resolve(&self, targets: Vec<&str>) -> AppResult<Vec<cpal::Device>> {
+        targets
+            .into_iter()
+            .map(|target| {
+                self.outputs
+                    .iter()
+                    .find(|(name, _)| name == target)
+                    .map(|(_, device)| device.clone())
+                    .ok_or(AppError::OutputUnavailable)
+            })
+            .collect()
     }
-    Ok(devices)
 }
 
 impl AudioOutput for DeviceOutput {
-    fn devices(&self) -> AppResult<Vec<String>> {
-        let mut names: Vec<_> = cpal::default_host()
-            .output_devices()
-            .map_err(|_| AppError::OutputUnavailable)?
-            .filter_map(|device| device.name().ok())
-            .collect();
-        names.sort();
-        names.dedup();
-        Ok(names)
+    fn devices(&self) -> AppResult<AudioDevices> {
+        Ok(Inventory::scan(true)?.devices)
     }
 
     fn sample(&self, id: VoiceId) -> AppResult<Pcm> {
@@ -97,7 +93,9 @@ impl AudioOutput for DeviceOutput {
         }
         let failed = Arc::new(AtomicBool::default());
         let mut streams = Vec::new();
-        for device in resolve(route)? {
+        let inventory = Inventory::scan(route.microphone.is_some())?;
+        let targets = inventory.devices.targets(route)?;
+        for device in inventory.resolve(targets)? {
             let error = failed.clone();
             let mut stream = OutputStreamBuilder::from_device(device)
                 .map_err(|_| AppError::OutputUnavailable)?

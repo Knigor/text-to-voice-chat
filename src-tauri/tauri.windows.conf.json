@@ -1,5 +1,18 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": "bun run src-tauri/installer/prepare-vbcable.ts && bun run build"
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": ["English", "Russian"],
+        "installerHooks": "./installer/hooks.nsh"
+      }
+    }
+  },
   "app": {
     "windows": [
       {

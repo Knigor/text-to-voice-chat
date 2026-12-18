@@ -10,18 +10,21 @@ export interface Voice {
 }
 
 export interface OutputRoute {
-    device: string | null
     local: boolean
+    playback: string | null
+    microphone: string | null
 }
 
 export interface OutputSettings {
     devices: string[]
+    defaultDevice: string | null
+    microphones: { name: string, output: string }[]
     output: OutputRoute
 }
 
 const errors = [
     'NOT_INSTALLED', 'INVALID_MODEL', 'DOWNLOAD_FAILED', 'STORAGE', 'BUSY',
-    'INVALID_TEXT', 'SYNTHESIS', 'OUTPUT_UNAVAILABLE', 'WORKER',
+    'INVALID_TEXT', 'SYNTHESIS', 'OUTPUT_UNAVAILABLE', 'MICROPHONE_UNAVAILABLE', 'WORKER',
 ] as const
 
 export type SpeechError = typeof errors[number]
