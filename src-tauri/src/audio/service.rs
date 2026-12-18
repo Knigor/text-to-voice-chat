@@ -1,9 +1,5 @@
-use super::{OutputRoute, dto::OutputDto};
-use crate::{
-    error::{AppError, AppResult},
-    settings::SettingsStore,
-    voices::VoiceId,
-};
+use super::{AudioDevices, OutputRoute, dto::OutputDto};
+use crate::{error::AppResult, settings::SettingsStore, voices::VoiceId};
 use std::sync::{
     Arc,
     atomic::{AtomicU64, Ordering},
@@ -15,7 +11,7 @@ pub struct Pcm {
 }
 
 pub trait AudioOutput: Send + Sync {
-    fn devices(&self) -> AppResult<Vec<String>>;
+    fn devices(&self) -> AppResult<AudioDevices>;
     fn sample(&self, id: VoiceId) -> AppResult<Pcm>;
     fn play(&self, pcm: Pcm, route: &OutputRoute, cancelled: &dyn Fn() -> bool) -> AppResult<()>;
 }
@@ -43,12 +39,10 @@ impl AudioService {
     }
 
     pub fn configure(&self, output: OutputRoute) -> AppResult<()> {
-        match &output.device {
-            Some(device) if self.output.devices()?.contains(device) => (),
-            None if output.local => (),
-            _ => return Err(AppError::OutputUnavailable),
-        }
-        self.settings.update(|settings| settings.output = output)
+        self.output.devices()?.targets(&output)?;
+        self.settings.update(|settings| settings.output = output)?;
+        self.stop_preview();
+        Ok(())
     }
 
     pub fn stop_preview(&self) -> u64 {
@@ -57,7 +51,11 @@ impl AudioService {
 
     pub fn preview(&self, id: VoiceId, generation: u64) -> AppResult<()> {
         let audio = self.output.sample(id)?;
-        self.output.play(audio, &OutputRoute::default(), &|| {
+        let route = OutputRoute {
+            playback: self.settings.snapshot()?.output.playback,
+            ..OutputRoute::default()
+        };
+        self.output.play(audio, &route, &|| {
             self.preview.load(Ordering::SeqCst) != generation
         })
     }

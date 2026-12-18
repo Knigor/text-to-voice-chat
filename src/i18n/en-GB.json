@@ -47,11 +47,19 @@
     "refresh": "Refresh"
   },
   "audio": {
-    "title": "Audio output",
-    "local": "Only me · system output",
+    "title": "Audio",
+    "refresh": "Refresh audio devices",
+    "playback": "Output device",
+    "system": "System default",
+    "microphone": "Send speech to VB-CABLE",
+    "off": "Off",
     "missing": "Unavailable",
-    "monitor": "Also play through the system output",
-    "hint": "For Discord, select BlackHole or CABLE Input here and the same cable as your Discord input. Keep headphones or speakers as your system output."
+    "monitor": "Hear speech on my output device",
+    "cable": "In Discord, select “{name}” as the input device under Voice & Video. The chat sends only synthesised speech. Keep headphones or speakers as your system output.",
+    "setup": "VB-CABLE was not found. Accept the driver installation in Text to Voice Chat setup, restart Windows and refresh the device list.",
+    "virtual": "VB-CABLE was not found. Install the driver from VB-Audio and refresh the device list.",
+    "credit": "VB-CABLE by VB-Audio is donationware.",
+    "support": "Support the developer"
   },
   "errors": {
     "NOT_INSTALLED": "Download and select a voice in the voice manager.",
@@ -62,6 +70,7 @@
     "INVALID_TEXT": "Include a letter or number and use up to 4096 characters.",
     "SYNTHESIS": "Could not speak this phrase. Try changing the text.",
     "OUTPUT_UNAVAILABLE": "Check your audio device. For local playback, use headphones or speakers.",
+    "MICROPHONE_UNAVAILABLE": "Recording device unavailable. Check the connection and refresh the device list.",
     "WORKER": "The operation failed. Please try again."
   }
 }

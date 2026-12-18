@@ -38,7 +38,22 @@ function catalog(command: string) {
             downloadBytes: 67153308
         },
     ]
-    if (command === 'get_output') return { devices: ['BlackHole'], output: { device: null, local: true } }
+    if (command === 'get_output') return audioDevices()
+}
+
+function audioDevices() {
+    return {
+        devices: ['Speakers', 'Headphones'],
+        defaultDevice: 'Speakers',
+        microphones: [
+            { name: 'CABLE Output', output: 'CABLE Input' }
+        ],
+        output: {
+            playback: null,
+            microphone: null,
+            local: true
+        }
+    }
 }
 
 describe('Озвучка в Tauri', () => {
@@ -136,10 +151,86 @@ describe('Озвучка в Tauri', () => {
         await user.click(select)
         expect(ipc).toHaveBeenCalledWith('select_voice', { id: 'irina' })
         expect(screen.getByText('Выбран').closest('li')?.textContent).toContain('Ирина')
-        await user.selectOptions(screen.getByRole('combobox'), 'BlackHole')
-        expect(ipc).toHaveBeenCalledWith('set_output', { output: { device: 'BlackHole', local: false } })
+    })
+
+    test('передаёт речь в VB-CABLE и сохраняет выбранные наушники для прослушивания', async () => {
+        const ipc = vi.fn(catalog)
+        mockIPC(ipc)
+        const user = await manager()
+        const playback = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Устройство вывода' })
+        const mic = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Передавать озвучку в VB-CABLE' })
+        expect(playback.value).toBe('')
+        expect(mic.value).toBe('')
+        expect(screen.getByText('Системное · Speakers')).toBeTruthy()
+        await user.selectOptions(playback, 'Headphones')
+        await user.selectOptions(mic, 'CABLE Output')
+        const output = {
+            playback: 'Headphones',
+            microphone: 'CABLE Output',
+            local: true
+        }
+        expect(ipc).toHaveBeenLastCalledWith('set_output', { output })
+        expect(screen.getByText(/«CABLE Output» как устройство ввода/)).toBeTruthy()
         await user.click(screen.getByRole('checkbox'))
-        expect(ipc).toHaveBeenCalledWith('set_output', { output: { device: 'BlackHole', local: true } })
+        expect(ipc).toHaveBeenLastCalledWith('set_output', { output: { ...output, local: false } })
+        await user.selectOptions(mic, '')
+        expect(ipc).toHaveBeenLastCalledWith('set_output', { output: { ...output, microphone: null } })
+        expect(playback.value).toBe('Headphones')
+        expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+
+    test('после подключения кабеля показывает записывающее устройство и сохраняет системное воспроизведение', async () => {
+        let connected = false
+        const ipc = vi.fn((command: string) => {
+            if (command === 'get_output' && !connected) return { ...audioDevices(), microphones: [] }
+            return catalog(command)
+        })
+        mockIPC(ipc)
+        const user = await manager()
+        const mic = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Передавать озвучку в VB-CABLE' })
+        expect(mic.disabled).toBe(true)
+        expect(screen.getByText(/VB-CABLE не найден/)).toBeTruthy()
+        expect(screen.getByRole('link', { name: 'Поддержать разработчика' }).getAttribute('href')).toBe('https://vb-audio.com/Cable/')
+        connected = true
+        await user.click(screen.getByRole('button', { name: 'Обновить список устройств' }))
+        await user.selectOptions(mic, 'CABLE Output')
+        expect(screen.queryByText('CABLE Input')).toBeNull()
+        expect(screen.queryByText(/VB-CABLE не найден/)).toBeNull()
+        expect(screen.getByText(/Чат передаёт только озвучку/)).toBeTruthy()
+        expect(ipc).toHaveBeenLastCalledWith('set_output', {
+            output: { ...audioDevices().output, microphone: 'CABLE Output' }
+        })
+    })
+
+    test('при ошибке подключения микрофона не показывает несохранённый выбор', async () => {
+        mockIPC(command => command === 'set_output' ? Promise.reject('MICROPHONE_UNAVAILABLE') : catalog(command))
+        const user = await manager()
+        const mic = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Передавать озвучку в VB-CABLE' })
+        await user.selectOptions(mic, 'CABLE Output')
+        expect((await screen.findByRole('alert')).textContent).toContain('Устройство записи недоступно')
+        expect(mic.value).toBe('')
+        expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+
+    test('позволяет отключить пропавший микрофон и вернуться к системному выходу', async () => {
+        const ipc = vi.fn((command: string) => {
+            if (command === 'get_output') return {
+                ...audioDevices(),
+                output: {
+                    playback: 'Disconnected headphones',
+                    microphone: 'Disconnected mic',
+                    local: false
+                }
+            }
+            return catalog(command)
+        })
+        mockIPC(ipc)
+        const user = await manager()
+        expect(screen.getByText('Disconnected mic · Недоступно')).toBeTruthy()
+        expect(screen.getByText('Disconnected headphones · Недоступно')).toBeTruthy()
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Передавать озвучку в VB-CABLE' }), '')
+        expect(ipc).toHaveBeenLastCalledWith('set_output', { output: audioDevices().output })
+        expect(screen.queryByText(/Недоступно/)).toBeNull()
     })
 
     test('сохраняет старый выбор при ошибке и останавливает пример при закрытии окна', async () => {

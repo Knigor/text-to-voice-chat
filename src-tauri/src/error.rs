@@ -19,6 +19,8 @@ pub enum AppError {
     Synthesis,
     #[error("Output device is unavailable")]
     OutputUnavailable,
+    #[error("Recording device is unavailable")]
+    MicrophoneUnavailable,
     #[error("Worker unavailable")]
     Worker,
 }

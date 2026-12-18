@@ -1,5 +1,5 @@
 use crate::{
-    audio::{AudioOutput, AudioService, OutputRoute, Pcm},
+    audio::{AudioDevices, AudioOutput, AudioService, OutputRoute, Pcm},
     error::{AppError, AppResult},
     infrastructure::{FileVoiceRepository, audio::DeviceOutput},
     settings::SettingsStore,
@@ -45,9 +45,21 @@ impl VoiceRepository for TestVoices {
 }
 
 struct TestOutput(Sender<(OutputRoute, Vec<f32>)>);
+
+const CABLE_IN: &str = "CABLE Input (VB-Audio Virtual Cable)";
+const CABLE_OUT: &str = "CABLE Output (VB-Audio Virtual Cable)";
+
+fn test_devices() -> AudioDevices {
+    AudioDevices::new(
+        vec!["Speakers".into(), "Headphones".into(), CABLE_IN.into()],
+        &["Microphone (USB)".into(), CABLE_OUT.into()],
+        Some("Speakers".into()),
+    )
+}
+
 impl AudioOutput for TestOutput {
-    fn devices(&self) -> AppResult<Vec<String>> {
-        Ok(vec!["Cable".into()])
+    fn devices(&self) -> AppResult<AudioDevices> {
+        Ok(test_devices())
     }
     fn sample(&self, id: VoiceId) -> AppResult<Pcm> {
         TestEngine(id).synthesize("Образец")
@@ -102,28 +114,198 @@ fn preview_is_local_even_in_call_only_mode() {
     let audio = AudioService::new(Arc::new(TestOutput(sent)), settings.clone());
     assert_eq!(
         audio.configure(OutputRoute {
-            device: None,
-            local: false
+            local: false,
+            ..OutputRoute::default()
         }),
         Err(AppError::OutputUnavailable)
     );
     assert_eq!(
         audio.configure(OutputRoute {
-            device: Some("Missing".into()),
-            local: false
+            microphone: Some("Microphone (USB)".into()),
+            ..OutputRoute::default()
         }),
-        Err(AppError::OutputUnavailable)
+        Err(AppError::MicrophoneUnavailable)
     );
     audio
         .configure(OutputRoute {
-            device: Some("Cable".into()),
+            microphone: Some(CABLE_OUT.into()),
+            playback: Some("Headphones".into()),
             local: false,
         })
         .unwrap();
     audio.preview(VoiceId::Irina, audio.stop_preview()).unwrap();
     let (route, _) = rx.recv().unwrap();
-    assert!(route.local && route.device.is_none());
+    assert!(route.local && route.microphone.is_none());
+    assert_eq!(route.playback.as_deref(), Some("Headphones"));
     assert!(!settings.snapshot().unwrap().output.local);
+}
+
+#[test]
+fn output_ipc_lists_recording_names_separately_from_playback() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = Arc::new(SettingsStore::open(dir.path().join("settings.json")).unwrap());
+    let (sent, _) = channel();
+    let audio = AudioService::new(Arc::new(TestOutput(sent)), settings);
+    let response = serde_json::to_value(audio.list().unwrap()).unwrap();
+    assert_eq!(
+        response,
+        serde_json::json!({
+            "devices": ["Headphones", "Speakers"],
+            "defaultDevice": "Speakers",
+            "microphones": [{ "name": CABLE_OUT, "output": CABLE_IN }],
+            "output": { "playback": null, "microphone": null, "local": true }
+        })
+    );
+    assert_eq!(
+        serde_json::to_value(AppError::MicrophoneUnavailable).unwrap(),
+        "MICROPHONE_UNAVAILABLE"
+    );
+}
+
+#[test]
+fn recording_endpoint_routes_speech_to_its_cable_and_selected_monitor() {
+    let devices = test_devices();
+    assert_eq!(devices.devices, ["Headphones", "Speakers"]);
+    assert_eq!(devices.microphones.len(), 1);
+    assert_eq!(devices.microphones[0].name, CABLE_OUT);
+    let mut route = OutputRoute::default();
+    assert_eq!(devices.targets(&route).unwrap(), ["Speakers"]);
+    route.microphone = Some(CABLE_OUT.into());
+    assert_eq!(devices.targets(&route).unwrap(), ["Speakers", CABLE_IN]);
+    route.playback = Some("Headphones".into());
+    assert_eq!(devices.targets(&route).unwrap(), ["Headphones", CABLE_IN]);
+    route.local = false;
+    assert_eq!(devices.targets(&route).unwrap(), [CABLE_IN]);
+    route.local = true;
+    route.playback = Some(CABLE_IN.into());
+    assert_eq!(devices.targets(&route), Err(AppError::OutputUnavailable));
+}
+
+#[test]
+fn cable_disconnect_or_ambiguous_names_never_reroute_speech() {
+    let route = OutputRoute {
+        microphone: Some(CABLE_OUT.into()),
+        ..OutputRoute::default()
+    };
+    for (outputs, inputs) in [
+        (vec![CABLE_IN], vec![]),
+        (vec![], vec![CABLE_OUT]),
+        (vec![CABLE_IN, CABLE_IN], vec![CABLE_OUT]),
+        (vec![CABLE_IN], vec![CABLE_OUT, CABLE_OUT]),
+    ] {
+        let mut names: Vec<_> = outputs.into_iter().map(String::from).collect();
+        names.push("Speakers".into());
+        let inputs: Vec<_> = inputs.into_iter().map(String::from).collect();
+        let devices = AudioDevices::new(names, &inputs, Some("Speakers".into()));
+        assert!(devices.microphones.is_empty());
+        assert_eq!(
+            devices.targets(&route),
+            Err(AppError::MicrophoneUnavailable)
+        );
+    }
+}
+
+#[test]
+fn only_standard_vb_cable_is_available_for_calls() {
+    let outputs = [
+        "CABLE Input",
+        "CABLE In 16 Ch (VB-Audio Virtual Cable)",
+        "CABLE-A Input (VB-Audio Cable A)",
+        "BlackHole 2ch",
+        "CABLE Input (Other)",
+        "Headphones",
+    ];
+    let inputs = [
+        "CABLE Output",
+        "Microphone (USB)",
+        "CABLE-A Output (VB-Audio Cable A)",
+        "BlackHole 2ch",
+        "CABLE Output (Other)",
+    ];
+    let devices = AudioDevices::new(
+        outputs.map(String::from).to_vec(),
+        &inputs.map(String::from),
+        None,
+    );
+    assert_eq!(devices.devices, ["Headphones"]);
+    assert_eq!(devices.microphones.len(), 1);
+    assert_eq!(devices.microphones[0].name, "CABLE Output");
+    assert_eq!(devices.microphones[0].output, "CABLE Input");
+}
+
+#[test]
+fn matches_numbered_windows_endpoints_and_shared_cable_names() {
+    for (output, input) in [
+        (
+            "CABLE Input (2- VB-Audio Virtual Cable)",
+            "CABLE Output (2- VB-Audio Virtual Cable)",
+        ),
+        ("VB-Cable", "VB-Cable"),
+    ] {
+        let devices = AudioDevices::new(vec![output.into()], &[input.into()], None);
+        let route = OutputRoute {
+            microphone: Some(input.into()),
+            local: false,
+            playback: None,
+        };
+        assert_eq!(devices.targets(&route).unwrap(), [output]);
+        assert!(devices.devices.is_empty());
+    }
+}
+
+#[test]
+fn virtual_system_default_does_not_leak_previews_into_calls() {
+    let devices = AudioDevices::new(
+        vec![CABLE_IN.into()],
+        &[CABLE_OUT.into()],
+        Some(CABLE_IN.into()),
+    );
+    assert_eq!(
+        devices.targets(&OutputRoute::default()),
+        Err(AppError::OutputUnavailable)
+    );
+    let route = OutputRoute {
+        local: false,
+        microphone: Some(CABLE_OUT.into()),
+        ..OutputRoute::default()
+    };
+    assert_eq!(devices.targets(&route).unwrap(), [CABLE_IN]);
+}
+
+#[test]
+fn restores_recording_selection_and_reads_legacy_routes() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    let (sent, _) = channel();
+    let settings = Arc::new(SettingsStore::open(file.clone()).unwrap());
+    let audio = AudioService::new(Arc::new(TestOutput(sent)), settings);
+    let output = OutputRoute {
+        local: true,
+        microphone: Some(CABLE_OUT.into()),
+        playback: Some("Headphones".into()),
+    };
+    audio.configure(output.clone()).unwrap();
+    assert_eq!(
+        SettingsStore::open(file)
+            .unwrap()
+            .snapshot()
+            .unwrap()
+            .output,
+        output
+    );
+    let legacy: OutputRoute = serde_json::from_value(serde_json::json!({
+        "device": CABLE_IN, "local": false
+    }))
+    .unwrap();
+    assert_eq!(test_devices().targets(&legacy).unwrap(), [CABLE_IN]);
+    let old_headphones: OutputRoute = serde_json::from_value(serde_json::json!({
+        "device": "Headphones", "local": false
+    }))
+    .unwrap();
+    assert_eq!(
+        test_devices().targets(&old_headphones).unwrap(),
+        ["Headphones"]
+    );
 }
 
 #[test]

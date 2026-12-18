@@ -20,6 +20,7 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "src/**/*.vue",
+    "src-tauri/installer/*.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ]
