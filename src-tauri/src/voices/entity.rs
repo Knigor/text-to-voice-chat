@@ -7,10 +7,17 @@ pub enum VoiceId {
     Dmitri,
     Irina,
     Ruslan,
+    Daniel,
 }
 
 impl VoiceId {
-    pub const ALL: [Self; 4] = [Self::Denis, Self::Dmitri, Self::Irina, Self::Ruslan];
+    pub const ALL: [Self; 5] = [
+        Self::Denis,
+        Self::Dmitri,
+        Self::Irina,
+        Self::Ruslan,
+        Self::Daniel,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -18,6 +25,7 @@ impl VoiceId {
             Self::Dmitri => "dmitri",
             Self::Irina => "irina",
             Self::Ruslan => "ruslan",
+            Self::Daniel => "daniel",
         }
     }
 }

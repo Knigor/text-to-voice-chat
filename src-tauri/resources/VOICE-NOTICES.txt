@@ -1,12 +1,21 @@
 Text to Voice Chat – speech resources
 
-The four bundled Russian voice previews use Piper voices.
-Models for Denis, Dmitri, Irina and Ruslan are downloaded only on request.
+The bundled previews use Piper (Denis, Dmitri, Irina, Ruslan) and Supertonic 3 (Daniel).
+All models are downloaded only on request.
 Each preview was synthesized from the same phrase, “Привет, меня хорошо слышно?”.
 The voice models were converted for sherpa-onnx and are distributed at
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
 
-Original model cards and dataset notices
+Supertonic 3 by Supertone Inc.
+Daniel uses the Russian language setting and preset M5, speaker 9 in the
+sherpa-onnx Supertonic 3 INT8 package dated 2026-05-11.
+https://huggingface.co/Supertone/supertonic-3
+https://k2-fsa.github.io/sherpa/onnx/tts/all/Russian/supertonic-3-ru.html#speaker-9
+Use of the model is subject to the BigScience Open RAIL-M License.
+You must comply with section 5 and the use restrictions in Attachment A.
+The full license is included in OpenRAIL-M.txt.
+
+Piper model cards and dataset notices
 https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU
 Denis and Dmitri – Nabu Casa voice datasets, CC0
 https://github.com/NabuCasa/voice-datasets

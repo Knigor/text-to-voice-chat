@@ -32,7 +32,7 @@ impl VoiceRepository for TestVoices {
     fn download_bytes(&self, _: VoiceId) -> u64 {
         0
     }
-    fn install(&self, _: VoiceId, _: &dyn Fn(u8)) -> AppResult<()> {
+    fn install(&self, _: VoiceId, _: &dyn Fn(u64)) -> AppResult<()> {
         Err(AppError::DownloadFailed)
     }
     fn load(&self, id: VoiceId) -> AppResult<Arc<dyn TtsEngine>> {
@@ -379,13 +379,20 @@ fn first_launch_has_no_selected_voice_and_never_downloads_on_enter() {
     let voices = Arc::new(VoiceService::new(Box::new(repo), settings.clone()));
     voices.warm_up().unwrap();
     let catalog = voices.list().unwrap();
-    assert_eq!(catalog.len(), 4);
+    assert_eq!(catalog.len(), 5);
+    let daniel = catalog
+        .iter()
+        .find(|voice| voice.id == VoiceId::Daniel)
+        .unwrap();
+    assert_eq!(daniel.download_bytes, 128774318);
+    assert_eq!(serde_json::to_value(daniel).unwrap()["id"], "daniel");
     assert!(
         catalog
             .iter()
             .all(|voice| !voice.selected && !voice.installed && voice.download_bytes > 0)
     );
     assert_eq!(voices.select(VoiceId::Denis), Err(AppError::NotInstalled));
+    assert_eq!(voices.select(VoiceId::Daniel), Err(AppError::NotInstalled));
     let (sent, _) = channel();
     let service = SpeechService::new(voices, settings, Arc::new(TestOutput(sent))).unwrap();
     assert_eq!(
@@ -401,13 +408,17 @@ fn all_previews_decode_offline_without_models() {
     let output = DeviceOutput(resources.join("samples"));
     for id in VoiceId::ALL {
         let sample = output.sample(id).unwrap();
-        assert_eq!(sample.rate, 22050);
+        assert_eq!(
+            sample.rate,
+            if id == VoiceId::Daniel { 44100 } else { 22050 }
+        );
         assert!(sample.samples.len() > 10000);
+        assert!(sample.samples.iter().any(|value| value.abs() > 0.01));
     }
 }
 
 #[test]
-#[ignore = "Downloads ~256 MiB of official Piper models"]
+#[ignore = "Downloads ~379 MiB of Piper and Supertonic 3 models"]
 fn download_select_and_synthesize_all_voices() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("settings.json");
@@ -416,11 +427,12 @@ fn download_select_and_synthesize_all_voices() {
         Box::new(FileVoiceRepository::new(dir.path().join("voices"))),
         settings.clone(),
     );
-    for id in VoiceId::ALL {
+    for voice in voices.list().unwrap() {
+        let id = voice.id;
         let previous = settings.snapshot().unwrap().voice_id;
-        let percent = std::cell::Cell::new(0);
-        voices.install(id, &|n| percent.set(n)).unwrap();
-        assert_eq!(percent.get(), 100);
+        let bytes = std::cell::Cell::new(0);
+        voices.install(id, &|n| bytes.set(n)).unwrap();
+        assert_eq!(bytes.get(), voice.download_bytes);
         assert_eq!(settings.snapshot().unwrap().voice_id, previous);
         voices.select(id).unwrap();
         assert_eq!(
@@ -436,7 +448,7 @@ fn download_select_and_synthesize_all_voices() {
             .unwrap()
             .synthesize("Проверка звука.")
             .unwrap();
-        assert_eq!(pcm.rate, 22050);
+        assert_eq!(pcm.rate, if id == VoiceId::Daniel { 44100 } else { 22050 });
         assert!(pcm.samples.len() > 4000 && pcm.samples.iter().any(|x| x.abs() > 0.01));
     }
 }

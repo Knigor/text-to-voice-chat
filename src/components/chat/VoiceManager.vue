@@ -60,7 +60,7 @@
                         </div>
                         <div v-else-if="pending === voice.id" role="status" class="flex items-center gap-2 text-sm text-primary tabular-nums">
                             <Spinner />
-                            {{ voice.installed ? t('voices.loading') : progress === 100 ? t('voices.verifying') : progress + '%' }}
+                            {{ pendingStatus(voice) }}
                         </div>
                         <Button
                             v-else
@@ -75,6 +75,15 @@
                         </Button>
                     </li>
                 </ul>
+                <p v-if="voices.some(voice => voice.id === 'daniel')" class="mt-2 px-3 text-xs leading-relaxed text-muted-foreground">
+                    {{ t('voices.danielLicense') }}
+                    <a
+                        href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-primary underline underline-offset-2"
+                    >OpenRAIL-M</a>.
+                </p>
 
                 <AudioSettings v-if="settings" :settings="settings" />
                 <div v-if="error" role="alert" class="mt-3 flex items-center justify-between gap-3 text-sm text-destructive">
@@ -107,7 +116,7 @@ import { useI18n } from 'vue-i18n'
 import { useVoiceManager } from '@/composables/useVoiceManager'
 
 const emit = defineEmits<{ close: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const {
     open,
     native,
@@ -123,8 +132,33 @@ const {
     refresh
 } = useVoiceManager()
 
+function pendingStatus(voice: Voice) {
+    if (voice.installed) return t('voices.loading')
+    if (progress.value.bytes >= voice.downloadBytes) return t('voices.verifying')
+    return Math.floor(progress.value.bytes * 100 / voice.downloadBytes) + '%'
+}
+
+function megabytes(bytes: number) {
+    return (bytes / 1_000_000).toLocaleString(locale.value, { maximumFractionDigits: 1 })
+}
+
+function transferStatus(downloadBytes: number) {
+    const { bytes, bytesPerSecond } = progress.value
+    const amount = t('voices.transferred', { downloaded: megabytes(bytes), total: megabytes(downloadBytes) })
+    if (!bytesPerSecond) return amount
+    const speed = bytesPerSecond < 1_000_000
+        ? t('voices.kilobytesPerSecond', { speed: Math.round(bytesPerSecond / 1000) })
+        : t('voices.megabytesPerSecond', { speed: megabytes(bytesPerSecond) })
+    return `${amount} · ${speed}`
+}
+
 function description(voice: Voice) {
-    if (voice.installed) return t('voices.installed')
-    return t('voices.size', { size: Math.round(voice.downloadBytes / 1_000_000) })
+    if (pending.value === voice.id && !voice.installed && progress.value.bytes < voice.downloadBytes) {
+        return transferStatus(voice.downloadBytes)
+    }
+    const status = voice.installed
+        ? t('voices.installed')
+        : t('voices.size', { size: Math.round(voice.downloadBytes / 1_000_000) })
+    return voice.id === 'daniel' ? `Supertonic 3 · ${status}` : status
 }
 </script>

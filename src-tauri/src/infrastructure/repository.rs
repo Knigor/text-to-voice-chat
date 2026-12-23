@@ -1,13 +1,15 @@
-use super::{downloader, piper::Piper};
+use super::{
+    downloader,
+    piper::{self, Piper},
+    supertonic::{self, Supertonic},
+};
 use crate::{
     error::{AppError, AppResult},
     speech::TtsEngine,
     voices::{VoiceId, VoiceRepository},
 };
-use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
-    io::Read,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -27,25 +29,11 @@ impl FileVoiceRepository {
 }
 
 fn verify(path: &Path, expected: &str) -> AppResult<()> {
-    let mut file = File::open(path).map_err(|_| AppError::NotInstalled)?;
-    let mut sha = Sha256::new();
-    let mut buf = vec![0; 65536];
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        sha.update(&buf[..n]);
-    }
-    if hex::encode(sha.finalize()) != expected {
-        return Err(AppError::InvalidModel);
-    }
-    Ok(())
+    let file = File::open(path).map_err(|_| AppError::NotInstalled)?;
+    downloader::verify_sha256(file, expected)
 }
 
-fn verify_voice(folder: &Path, id: VoiceId) -> AppResult<(PathBuf, PathBuf)> {
-    let model = folder.join(format!("ru_RU-{}-medium.onnx", id.key()));
-    let tokens = folder.join("tokens.txt");
+fn verify_voice(folder: &Path, id: VoiceId) -> AppResult<()> {
     let common = "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36";
     let (model_hash, token_hash) = match id {
         VoiceId::Denis => (
@@ -64,10 +52,15 @@ fn verify_voice(folder: &Path, id: VoiceId) -> AppResult<(PathBuf, PathBuf)> {
             "3cb25352186ef2ae116f994ca4a06444a07c11187c8aa1c9e3e64aafea99b054",
             "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
         ),
+        VoiceId::Daniel => {
+            for (name, _, hash) in supertonic::FILES {
+                verify(&folder.join(name), hash)?;
+            }
+            return Ok(());
+        }
     };
-    verify(&tokens, token_hash)?;
-    verify(&model, model_hash)?;
-    Ok((model, tokens))
+    verify(&folder.join("tokens.txt"), token_hash)?;
+    verify(&folder.join(piper::model_name(id)), model_hash)
 }
 
 impl VoiceRepository for FileVoiceRepository {
@@ -77,7 +70,7 @@ impl VoiceRepository for FileVoiceRepository {
     fn download_bytes(&self, id: VoiceId) -> u64 {
         downloader::spec(id).bytes
     }
-    fn install(&self, id: VoiceId, progress: &dyn Fn(u8)) -> AppResult<()> {
+    fn install(&self, id: VoiceId, progress: &dyn Fn(u64)) -> AppResult<()> {
         fs::create_dir_all(&self.downloaded)?;
         let temp = tempfile::tempdir_in(&self.downloaded)?;
         let stage = temp.path().join("model");
@@ -101,7 +94,14 @@ impl VoiceRepository for FileVoiceRepository {
         Ok(())
     }
     fn load(&self, id: VoiceId) -> AppResult<Arc<dyn TtsEngine>> {
-        let (model, tokens) = verify_voice(&self.folder(id), id)?;
-        Ok(Arc::new(Piper::open(&model, &tokens)?))
+        let folder = self.folder(id);
+        verify_voice(&folder, id)?;
+        match id {
+            VoiceId::Daniel => Ok(Arc::new(Supertonic::open(&folder)?)),
+            _ => {
+                let model = folder.join(piper::model_name(id));
+                Ok(Arc::new(Piper::open(&model, &folder.join("tokens.txt"))?))
+            }
+        }
     }
 }

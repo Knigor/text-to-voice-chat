@@ -46,7 +46,7 @@ impl VoiceService {
             .collect())
     }
 
-    pub fn install(&self, id: VoiceId, progress: &dyn Fn(u8)) -> AppResult<()> {
+    pub fn install(&self, id: VoiceId, progress: &dyn Fn(u64)) -> AppResult<()> {
         let _guard = self.installing.try_lock().map_err(|_| AppError::Busy)?;
         if !self.repo.installed(id) {
             self.repo.install(id, progress)?;
@@ -56,9 +56,6 @@ impl VoiceService {
 
     pub fn select(&self, id: VoiceId) -> AppResult<()> {
         let _guard = self.selecting.try_lock().map_err(|_| AppError::Busy)?;
-        if !self.repo.installed(id) {
-            return Err(AppError::NotInstalled);
-        }
         let engine = self.repo.load(id)?;
         self.settings
             .update(|settings| settings.voice_id = Some(id))?;

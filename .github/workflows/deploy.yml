@@ -90,8 +90,8 @@ jobs:
           $install = Start-Process -FilePath $setup -ArgumentList "/S /D=$dest" -Wait -PassThru
           if ($install.ExitCode) { throw "Setup failed with exit code $($install.ExitCode)" }
           if ($installed -ne (Test-Path -LiteralPath $service)) { throw 'Unexpected VB-CABLE installation' }
-          $files = @('text-to-voice-chat.exe', 'uninstall.exe', 'resources/VOICE-NOTICES.txt', 'resources/Apache-2.0.txt', 'resources/GPL-3.0.txt')
-          $files += @('denis', 'dmitri', 'irina', 'ruslan') | ForEach-Object { "resources/samples/$_.wav" }
+          $files = @('text-to-voice-chat.exe', 'uninstall.exe', 'resources/VOICE-NOTICES.txt', 'resources/Apache-2.0.txt', 'resources/GPL-3.0.txt', 'resources/OpenRAIL-M.txt')
+          $files += @('denis', 'dmitri', 'irina', 'ruslan', 'daniel') | ForEach-Object { "resources/samples/$_.wav" }
           foreach ($file in $files) {
             if (!(Test-Path -LiteralPath (Join-Path $dest $file) -PathType Leaf)) { throw "Missing $file" }
           }

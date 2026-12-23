@@ -17,7 +17,7 @@ export const useVoiceManager = createSharedComposable(() => {
     const saving = ref(false)
     const previewing = ref<VoiceId>()
     const pending = ref<VoiceId>()
-    const progress = ref(0)
+    const progress = ref({ bytes: 0, bytesPerSecond: 0 })
     const error = ref<SpeechError>()
     let previewId = 0
 
@@ -60,15 +60,18 @@ export const useVoiceManager = createSharedComposable(() => {
     async function change(voice: Voice) {
         if (pending.value || voice.selected || loading.value) return
         pending.value = voice.id
-        progress.value = 0
+        progress.value = { bytes: 0, bytesPerSecond: 0 }
         error.value = undefined
         try {
             if (voice.installed) {
                 await speech.select(voice.id)
                 for (const item of voices.value) item.selected = item.id === voice.id
             } else {
-                await speech.install(voice.id, value => {
-                    if (pending.value === voice.id) progress.value = value
+                const start = performance.now()
+                await speech.install(voice.id, bytes => {
+                    if (pending.value !== voice.id) return
+                    const seconds = (performance.now() - start) / 1000
+                    progress.value = { bytes, bytesPerSecond: seconds >= 1 ? bytes / seconds : 0 }
                 })
                 voice.installed = true
             }

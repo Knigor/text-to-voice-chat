@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 
-export type VoiceId = 'denis' | 'dmitri' | 'irina' | 'ruslan'
+export type VoiceId = 'denis' | 'dmitri' | 'irina' | 'ruslan' | 'daniel'
 
 export interface Voice {
     id: VoiceId
@@ -35,7 +35,7 @@ export function errorCode(error: unknown): SpeechError {
 
 export const speech = {
     list: () => invoke<Voice[]>('list_voices'),
-    install: (id: VoiceId, update: (value: number) => void) => {
+    install: (id: VoiceId, update: (downloadedBytes: number) => void) => {
         const progress = new Channel<number>(update)
         return invoke<void>('install_voice', { id, progress })
     },

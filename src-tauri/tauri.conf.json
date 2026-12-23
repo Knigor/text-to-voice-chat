@@ -28,6 +28,7 @@
     "resources": [
       "resources/samples/",
       "resources/VOICE-NOTICES.txt",
+      "resources/OpenRAIL-M.txt",
       "resources/Apache-2.0.txt",
       "resources/GPL-3.0.txt"
     ],
